@@ -2,7 +2,7 @@
   "use strict";
 
   const CONFIG = {
-    API_BASE_URL: "", // 2호기 Worker(my-study-drill-api) 배포 후 연결
+    API_BASE_URL: "https://my-study-drill-api.awslike6.workers.dev",
     SEED_URL: "./seed.json",
     STORAGE_KEY_MASTERY: "my-study-drill:mastery:v1",
     STORAGE_KEY_RATE: "my-study-drill:tts-rate:v1",
