@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>my-study-drill — 5분 문맥 드릴</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="brand-group">
+        <h1 class="brand-title">my-study-drill</h1>
+        <span id="source-badge" class="badge badge-muted" title="데이터 소스">Local</span>
+      </div>
+      <div class="header-stats">
+        <span id="progress-summary" class="stat-text">숙련 0 / 0</span>
+        <button id="reset-progress-btn" type="button" class="btn-ghost btn-xs" title="로컬 진도 초기화">초기화</button>
+      </div>
+    </header>
+
+    <!-- Global Notice Banner (Validation / TTS / Fallback) -->
+    <div id="notice-banner" class="notice-banner" role="status" aria-live="polite" hidden></div>
+
+    <!-- Mode & Audio Controls -->
+    <section class="controls-bar" aria-label="학습 설정">
+      <div class="segmented" role="tablist" aria-label="학습 모드">
+        <button id="mode-cloze" type="button" class="segmented-btn is-active" role="tab" aria-selected="true" data-mode="cloze">
+          문맥 빈칸
+        </button>
+        <button id="mode-flashcard" type="button" class="segmented-btn" role="tab" aria-selected="false" data-mode="flashcard">
+          플래시카드
+        </button>
+      </div>
+
+      <div class="audio-controls">
+        <button id="tts-rate-btn" type="button" class="btn-subtle btn-sm" title="음성 재생 속도 전환">
+          속도 <span id="tts-rate-label" class="mono">1.0x</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Dynamic Unit Filter Chips (populated from data, never hardcoded) -->
+    <nav id="unit-chips" class="unit-chips" aria-label="단원 필터"></nav>
+
+    <!-- Main Study Area -->
+    <main id="study-main" class="study-main">
+      <!-- Card Header Metadata -->
+      <div class="card-meta">
+        <div class="card-meta-left">
+          <span id="card-unit" class="meta-unit"></span>
+          <span id="card-counter" class="meta-counter mono">0 / 0</span>
+        </div>
+        <div class="card-meta-right">
+          <div id="mastery-indicator" class="mastery-indicator" aria-label="숙련도"></div>
+          <button id="tts-play-btn" type="button" class="btn-subtle btn-sm tts-btn" title="음성 듣기 (R)">
+            <span class="tts-icon" aria-hidden="true">🔊</span>
+            <span>듣기</span>
+            <kbd class="kbd">R</kbd>
+          </button>
+        </div>
+      </div>
+
+      <!-- Cloze Drill View -->
+      <section id="cloze-view" class="study-card" aria-label="문맥 빈칸 문제">
+        <p id="cloze-sentence" class="cloze-sentence"></p>
+
+        <div id="cloze-choices" class="choices-list" role="group" aria-label="보기 선택"></div>
+
+        <!-- Feedback Panel (shown after answering or peeking) -->
+        <div id="cloze-feedback" class="feedback-panel" hidden>
+          <div class="feedback-header">
+            <span id="feedback-status" class="feedback-status"></span>
+            <span id="feedback-term" class="feedback-term mono"></span>
+          </div>
+          <p id="feedback-meaning" class="feedback-meaning"></p>
+          <p id="feedback-note" class="feedback-note"></p>
+          <p id="feedback-source" class="feedback-source"></p>
+        </div>
+
+        <div class="card-actions">
+          <button id="cloze-reveal-btn" type="button" class="btn-subtle">
+            정답 확인 <kbd class="kbd">Space</kbd>
+          </button>
+          <button id="cloze-next-btn" type="button" class="btn-primary" hidden>
+            다음 문제 <kbd class="kbd kbd-on-primary">Enter</kbd>
+          </button>
+        </div>
+      </section>
+
+      <!-- Flashcard View -->
+      <section id="flashcard-view" class="study-card flashcard-card" aria-label="플래시카드" hidden>
+        <div id="flashcard-surface" class="flashcard-surface" tabindex="0" role="button" aria-pressed="false" aria-label="카드 뒤집기">
+          <div class="flashcard-side-label" id="flashcard-side-label">앞면 · 표현 &amp; 예문</div>
+
+          <div id="flashcard-front" class="flashcard-content">
+            <h2 id="fc-term" class="fc-term"></h2>
+            <p id="fc-example" class="fc-example"></p>
+            <p class="fc-hint">카드를 탭하거나 <kbd class="kbd">Space</kbd> 를 눌러 뜻 확인</p>
+          </div>
+
+          <div id="flashcard-back" class="flashcard-content" hidden>
+            <h2 id="fc-back-term" class="fc-back-term"></h2>
+            <p id="fc-meaning" class="fc-meaning"></p>
+            <p id="fc-note" class="fc-note"></p>
+            <p id="fc-source" class="fc-source"></p>
+          </div>
+        </div>
+
+        <div class="card-actions flashcard-actions">
+          <button id="fc-prev-btn" type="button" class="btn-subtle">이전</button>
+          <button id="fc-flip-btn" type="button" class="btn-subtle">
+            뒤집기 <kbd class="kbd">Space</kbd>
+          </button>
+          <button id="fc-next-btn" type="button" class="btn-primary">
+            다음 <kbd class="kbd kbd-on-primary">Enter</kbd>
+          </button>
+        </div>
+      </section>
+
+      <!-- Empty / Error State -->
+      <section id="empty-state" class="study-card empty-state" hidden>
+        <p id="empty-message" class="empty-message">표시할 학습 항목이 없습니다.</p>
+      </section>
+    </main>
+
+    <!-- Keyboard Shortcut Reference -->
+    <footer class="shortcut-footer" aria-label="키보드 단축키">
+      <span><kbd class="kbd">1</kbd>–<kbd class="kbd">3</kbd> 보기</span>
+      <span><kbd class="kbd">Space</kbd> 정답확인 / 뒤집기</span>
+      <span><kbd class="kbd">R</kbd> 다시 듣기</span>
+      <span><kbd class="kbd">Enter</kbd> 다음 문제</span>
+    </footer>
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

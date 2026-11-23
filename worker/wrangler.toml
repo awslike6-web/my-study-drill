@@ -1,0 +1,6 @@
+name = "my-study-drill-api"
+main = "index.js"
+compatibility_date = "2025-01-01"
+
+# NOTION_TOKEN, NOTION_DATABASE_ID 는 코드/설정 파일에 적지 않고
+# 배포 시 `wrangler secret put` 으로만 주입합니다.

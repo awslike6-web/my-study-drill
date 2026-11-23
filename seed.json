@@ -1,0 +1,102 @@
+[
+  {
+    "id": "u4-1-01",
+    "unit": "실전 영어 · 개발/협업",
+    "term": "trade-off",
+    "meaning": "한쪽을 얻으면 다른 쪽을 잃는 균형점(장단점)",
+    "example": "Every architecture decision comes down to a [trade-off] between speed and simplicity.",
+    "note": "단순 장단점보다 무엇을 포기하고 취할지 결정할 때 쓰는 실무 필수 표현",
+    "mastery": "",
+    "source": "실전 영어 드릴"
+  },
+  {
+    "id": "u4-1-02",
+    "unit": "실전 영어 · 개발/협업",
+    "term": "bottleneck",
+    "meaning": "전체 처리 속도를 늦추는 병목 지점",
+    "example": "The database query turned out to be the main [bottleneck] slowing down the entire app.",
+    "note": "병의 목처럼 좁아져 전체 흐름이 막히는 구간. 성능 개선 시 가장 먼저 찾는 지점",
+    "mastery": "",
+    "source": "실전 영어 드릴"
+  },
+  {
+    "id": "u4-1-03",
+    "unit": "실전 영어 · 개발/협업",
+    "term": "workaround",
+    "meaning": "근본 해결 전 쓰는 임시 우회책",
+    "example": "Using npx.cmd is a quick [workaround] until we update the PowerShell execution policy.",
+    "note": "정식 패치는 아니지만 당장 문제를 피해 돌아가게 만드는 실용적 우회 방법",
+    "mastery": "",
+    "source": "실전 영어 드릴"
+  },
+  {
+    "id": "u4-1-04",
+    "unit": "실전 영어 · 개발/협업",
+    "term": "out of the box",
+    "meaning": "별도 설정 없이 바로 쓸 수 있는",
+    "example": "Vanilla JavaScript works [out of the box] in every browser without any build tools.",
+    "note": "상자에서 꺼내자마자 바로 작동한다는 뜻. 추가 설치나 복잡한 세팅이 필요 없을 때 사용",
+    "mastery": "",
+    "source": "실전 영어 드릴"
+  },
+  {
+    "id": "u4-1-05",
+    "unit": "실전 영어 · 개발/협업",
+    "term": "under the hood",
+    "meaning": "겉으로 안 보이는 내부 작동 원리",
+    "example": "It looks like a simple button, but [under the hood] it triggers a secure worker request.",
+    "note": "화면 뒤편의 실제 코드·서버 동작을 가리킬 때 사용",
+    "mastery": "",
+    "source": "실전 영어 드릴"
+  },
+  {
+    "id": "u4-2-01",
+    "unit": "AI 아키텍처 핵심",
+    "term": "Context Window",
+    "meaning": "AI가 한 번에 기억하고 처리할 수 있는 최대 입력 범위",
+    "example": "대화나 코드가 너무 길어져 [Context Window] 한도를 넘기면 AI가 앞부분 지침을 잊기 시작한다.",
+    "note": "AI의 작업 기억력(RAM)과 같음. 코드 파일이 커질수록 적정 크기로 분리해야 하는 이유",
+    "mastery": "",
+    "source": "AI 아키텍처 드릴"
+  },
+  {
+    "id": "u4-2-02",
+    "unit": "AI 아키텍처 핵심",
+    "term": "Hallucination",
+    "meaning": "사실이 아닌 내용을 그럴듯하게 지어내는 현상",
+    "example": "존재하지 않는 API 옵션을 AI가 진짜인 것처럼 지어내 답하는 현상을 [Hallucination]이라 한다.",
+    "note": "환각 현상. 코드나 공식 문서 정보는 반드시 실행 검증이나 원문 대조가 필요한 이유",
+    "mastery": "",
+    "source": "AI 아키텍처 드릴"
+  },
+  {
+    "id": "u4-2-03",
+    "unit": "AI 아키텍처 핵심",
+    "term": "Prompt Injection",
+    "meaning": "외부 입력에 악성 지시를 숨겨 AI 규칙을 뚫는 공격",
+    "example": "사용자 입력창에 기존 시스템 지침을 무시하라는 문장을 숨겨 넣는 공격을 [Prompt Injection]이라 한다.",
+    "note": "외부 웹 텍스트나 사용자 입력을 AI에 그대로 넘길 때 지시문과 데이터를 분리해야 하는 이유",
+    "mastery": "",
+    "source": "AI 아키텍처 드릴"
+  },
+  {
+    "id": "u4-2-04",
+    "unit": "AI 아키텍처 핵심",
+    "term": "RAG",
+    "meaning": "외부 문서를 먼저 검색해 근거로 삼아 답변하게 하는 구조",
+    "example": "AI가 추측하지 않고 내 노션 DB나 PDF 문서를 먼저 찾아보고 답하게 만드는 구조를 [RAG]라 한다.",
+    "note": "Retrieval-Augmented Generation. 개인·최신 데이터를 정확히 반영하는 표준 패턴",
+    "mastery": "",
+    "source": "AI 아키텍처 드릴"
+  },
+  {
+    "id": "u4-2-05",
+    "unit": "AI 아키텍처 핵심",
+    "term": "Guardrail",
+    "meaning": "AI나 시스템이 위험한 동작을 못 하도록 막는 안전 울타리",
+    "example": "삭제 명령 실행 전 사용자 승인을 받게 하거나 허용 범위를 제한하는 안전장치를 [Guardrail]이라 한다.",
+    "note": "정지 게이트, 정규식 검증, 파일 크기 상한 등 사고를 사전에 차단하는 모든 통제 장치",
+    "mastery": "",
+    "source": "AI 아키텍처 드릴"
+  }
+]
