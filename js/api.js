@@ -1,7 +1,7 @@
 // js/api.js
 // Worker API communication, seed.json/LocalStorage fallback, KST mastery sync, and TTS controller.
 
-import { ITEM_KIND, classifyItem } from "./knowledge-graph.js";
+import { ITEM_KIND, classifyItem, parseCloze } from "./knowledge-graph.js";
 
 export const CONFIG = {
   API_BASE_URL: "https://my-study-drill-api.awslike6.workers.dev",
@@ -253,13 +253,11 @@ export async function recordDrillAttempt(item, isCorrect, dataSource, masteryMap
 }
 
 export function generateClozeChoices(targetItem, studyItems) {
-  const target = targetItem.term;
-  const sameUnit = shuffle(
-    studyItems.filter((it) => it.unit === targetItem.unit && !isMatch(it.term, target)).map((it) => it.term)
-  );
-  const otherUnits = shuffle(
-    studyItems.filter((it) => it.unit !== targetItem.unit && !isMatch(it.term, target)).map((it) => it.term)
-  );
+  const { target } = parseCloze(targetItem.example, targetItem.term);
+  const notTarget = (it) =>
+    it.id !== targetItem.id && !isMatch(it.term, target) && !isMatch(it.term, targetItem.term);
+  const sameUnit = shuffle(studyItems.filter((it) => it.unit === targetItem.unit && notTarget(it)).map((it) => it.term));
+  const otherUnits = shuffle(studyItems.filter((it) => it.unit !== targetItem.unit && notTarget(it)).map((it) => it.term));
   const distractors = [];
   for (const term of [...sameUnit, ...otherUnits]) {
     if (distractors.length >= 2) break;
