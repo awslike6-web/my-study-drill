@@ -58,6 +58,7 @@ function mapNotionPageToItem(page) {
     note: extractPlainText(props["뉘앙스"]?.rich_text),
     mastery: extractPlainText(props["숙련도"]?.rich_text),
     source: extractPlainText(props["출처"]?.rich_text),
+    links: extractPlainText(props["연결"]?.rich_text),
   };
 }
 
