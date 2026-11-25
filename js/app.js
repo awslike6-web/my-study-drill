@@ -50,6 +50,7 @@ function renderSourceBadge() {
 
 function rebuildGraph() {
   state.graph = buildKnowledgeGraph(state.items);
+  state.items = state.graph.items;
   state.historyTrail = state.historyTrail.filter((id) => state.graph.byId.has(id));
   if (!state.graph.byId.has(state.selectedId) && state.items.length) {
     state.selectedId = state.items[0].id;
