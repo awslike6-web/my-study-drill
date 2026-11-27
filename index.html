@@ -158,7 +158,10 @@
       <div>
         <div class="progress-meta-row">
           <span id="drillMetaLeft">학습 용어 불러오는 중...</span>
-          <span id="drillMetaRight" class="mono">0 / 0</span>
+          <div class="bridge-meta-actions">
+            <span id="drillMetaRight" class="mono">0 / 0</span>
+            <button id="replayWarmupBtn" type="button" class="filter-chip" title="슬라임 워밍업 화면 다시 열기">🫧 워밍업</button>
+          </div>
         </div>
         <div class="progress-track"><div id="drillProgressFill" class="progress-fill"></div></div>
       </div>
@@ -257,6 +260,11 @@
         <button id="submitEntryBtn" type="button" class="btn-primary">앱에 즉시 추가</button>
       </div>
     </div>
+  </div>
+
+  <!-- 5-Minute Drill Warm-up Overlay (Tactile Slime Lab) -->
+  <div id="warmupOverlay" class="warmup-overlay is-hidden" aria-hidden="true">
+    <iframe id="warmupFrame" class="warmup-frame" title="오늘의 5분 드릴 워밍업"></iframe>
   </div>
 
   <div id="toastHost" class="toast-host" aria-live="polite"></div>

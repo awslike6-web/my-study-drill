@@ -12,6 +12,21 @@ const state = {
 };
 let isResetConfirming = false;
 let resetConfirmTimer = null;
+let warmupDone = false;
+
+function openWarmupOverlay() {
+  els.warmupFrame.src = "./warmup.html?embed=1";
+  els.warmupOverlay.classList.remove("is-hidden");
+  els.warmupOverlay.setAttribute("aria-hidden", "false");
+}
+
+function closeWarmupOverlay(skipped = false) {
+  warmupDone = true;
+  els.warmupOverlay.classList.add("is-hidden");
+  els.warmupOverlay.setAttribute("aria-hidden", "true");
+  els.warmupFrame.src = "about:blank";
+  if (!skipped) showToast("✨ 워밍업 완료! 오늘의 5분 드릴을 시작합니다.");
+}
 
 function showToast(message) {
   const el = document.createElement("div");
@@ -295,8 +310,17 @@ function stepBridge(delta) {
 /* --- Global Events & Bootstrap --- */
 function bindGlobalEvents() {
   els.tabVaultBtn.addEventListener("click", () => setActiveTab("vault"));
-  els.tabDrillBtn.addEventListener("click", () => setActiveTab("drill"));
+  els.tabDrillBtn.addEventListener("click", () => {
+    setActiveTab("drill");
+    if (!warmupDone) openWarmupOverlay();
+  });
   els.tabBridgeBtn.addEventListener("click", () => setActiveTab("bridge"));
+  els.replayWarmupBtn.addEventListener("click", openWarmupOverlay);
+  window.addEventListener("message", (e) => {
+    if (e.origin === window.location.origin && e.data?.type === "slime-warmup-done") {
+      closeWarmupOverlay(Boolean(e.data.skipped));
+    }
+  });
   els.themeLightBtn.addEventListener("click", () => applyTheme("light", true));
   els.themeDarkBtn.addEventListener("click", () => applyTheme("dark", true));
 
@@ -334,6 +358,10 @@ function bindGlobalEvents() {
   });
 
   document.addEventListener("keydown", (e) => {
+    if (!els.warmupOverlay.classList.contains("is-hidden")) {
+      if (e.key === "Escape") closeWarmupOverlay(true);
+      return;
+    }
     if (e.key === "Escape") {
       vaultUI.closePopover();
       if (els.entryModalScrim.classList.contains("is-open")) vaultUI.closeModal();
