@@ -108,7 +108,8 @@
                 </div>
               </div>
               <div id="typeFilterRow" class="filter-row" role="tablist" aria-label="항목 유형 필터"></div>
-              <div id="unitFilterRow" class="filter-row" role="tablist" aria-label="단원 필터"></div>
+              <div id="subjectFilterRow" class="filter-row" role="tablist" aria-label="교과 필터"></div>
+              <div id="unitFilterRow" class="filter-row is-subrow is-hidden" role="tablist" aria-label="세부 단원 필터"></div>
             </div>
 
             <div id="indexList" class="index-list"></div>
@@ -151,10 +152,12 @@
     <!-- VIEW 2: ⚡ 5분 드릴 -->
     <main id="drillView" class="centered-workspace is-hidden">
       <div class="subtab-bar" role="tablist" aria-label="5분 드릴 세부 모드">
-        <button id="drillSubClozeBtn" type="button" role="tab" aria-selected="true" class="subtab-btn is-active">문맥 빈칸 (3지선다)</button>
+        <button id="drillSubQuestBtn" type="button" role="tab" aria-selected="true" class="subtab-btn is-active">🎯 오늘의 퀘스트</button>
+        <button id="drillSubClozeBtn" type="button" role="tab" aria-selected="false" class="subtab-btn">문맥 빈칸</button>
         <button id="drillSubFlashBtn" type="button" role="tab" aria-selected="false" class="subtab-btn">3D 플래시카드</button>
       </div>
-      <div id="drillUnitBar" class="filter-row" role="tablist" aria-label="드릴 단원 필터"></div>
+      <div id="drillSubjectBar" class="filter-row" role="tablist" aria-label="드릴 교과 필터"></div>
+      <div id="drillUnitBar" class="filter-row is-subrow is-hidden" role="tablist" aria-label="드릴 세부 단원 필터"></div>
       <div>
         <div class="progress-meta-row">
           <span id="drillMetaLeft">학습 용어 불러오는 중...</span>

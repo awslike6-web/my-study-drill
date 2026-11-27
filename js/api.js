@@ -254,12 +254,15 @@ export async function recordDrillAttempt(item, isCorrect, dataSource, masteryMap
 
 export function generateClozeChoices(targetItem, studyItems) {
   const { target } = parseCloze(targetItem.example, targetItem.term);
+  const getSubj = (u) => String(u || "").split(/\s+\/\s+/)[0].trim();
+  const targetSubj = getSubj(targetItem.unit);
   const notTarget = (it) =>
     it.id !== targetItem.id && !isMatch(it.term, target) && !isMatch(it.term, targetItem.term);
   const sameUnit = shuffle(studyItems.filter((it) => it.unit === targetItem.unit && notTarget(it)).map((it) => it.term));
-  const otherUnits = shuffle(studyItems.filter((it) => it.unit !== targetItem.unit && notTarget(it)).map((it) => it.term));
+  const sameSubj = shuffle(studyItems.filter((it) => it.unit !== targetItem.unit && getSubj(it.unit) === targetSubj && notTarget(it)).map((it) => it.term));
+  const otherUnits = shuffle(studyItems.filter((it) => getSubj(it.unit) !== targetSubj && notTarget(it)).map((it) => it.term));
   const distractors = [];
-  for (const term of [...sameUnit, ...otherUnits]) {
+  for (const term of [...sameUnit, ...sameSubj, ...otherUnits]) {
     if (distractors.length >= 2) break;
     if (!distractors.some((d) => isMatch(d, term))) distractors.push(term);
   }

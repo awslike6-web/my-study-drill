@@ -4,6 +4,7 @@ import {
   ITEM_KIND, escapeHtml, classifyItem, getEgoGraph,
   getConnectionCount, linkifyTextToHtml, renderStudyExampleHtml, analyzeDraft,
 } from "./knowledge-graph.js";
+import { parseUnitHierarchy, extractHierarchy, filterByHierarchy } from "./quest.js";
 
 const SLOT_PRESETS = {
   1: [[210, 56]],
@@ -129,25 +130,46 @@ export function createVaultUI({ state, els, tts, callbacks }) {
       els.typeFilterRow.appendChild(btn);
     }
 
-    const units = ["전체", ...new Set(state.items.map((it) => it.unit))];
-    els.unitFilterRow.innerHTML = "";
-    for (const u of units) {
-      const cnt = u === "전체" ? total : state.items.filter((it) => it.unit === u).length;
+    const { subjects, chaptersBySubject } = extractHierarchy(state.items);
+    if (state.subjectFilter !== "전체" && !chaptersBySubject.has(state.subjectFilter)) {
+      state.subjectFilter = "전체";
+      state.unitFilter = "전체";
+    }
+    els.subjectFilterRow.innerHTML = "";
+    for (const s of ["전체", ...subjects]) {
+      const cnt = s === "전체" ? total : filterByHierarchy(state.items, s, "전체").length;
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = `filter-chip${state.unitFilter === u ? " is-active" : ""}`;
-      btn.innerHTML = `<span>${escapeHtml(u)}</span><span class="chip-num">${cnt}</span>`;
-      btn.addEventListener("click", () => { state.unitFilter = u; renderVault(); });
-      els.unitFilterRow.appendChild(btn);
+      btn.className = `filter-chip${state.subjectFilter === s ? " is-active" : ""}`;
+      btn.innerHTML = `<span>${escapeHtml(s)}</span><span class="chip-num">${cnt}</span>`;
+      btn.addEventListener("click", () => { state.subjectFilter = s; state.unitFilter = "전체"; renderVault(); });
+      els.subjectFilterRow.appendChild(btn);
+    }
+
+    const chapters = state.subjectFilter === "전체" ? [] : (chaptersBySubject.get(state.subjectFilter) || []);
+    els.unitFilterRow.classList.toggle("is-hidden", chapters.length === 0);
+    els.unitFilterRow.innerHTML = "";
+    if (chapters.length > 0) {
+      if (state.unitFilter !== "전체" && !chapters.includes(state.unitFilter)) state.unitFilter = "전체";
+      const subjItems = filterByHierarchy(state.items, state.subjectFilter, "전체");
+      for (const ch of ["전체", ...chapters]) {
+        const cnt = ch === "전체" ? subjItems.length : subjItems.filter((it) => parseUnitHierarchy(it.unit).chapter === ch).length;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `filter-chip${state.unitFilter === ch ? " is-active" : ""}`;
+        btn.innerHTML = `<span>${escapeHtml(ch)}</span><span class="chip-num">${cnt}</span>`;
+        btn.addEventListener("click", () => { state.unitFilter = ch; renderVault(); });
+        els.unitFilterRow.appendChild(btn);
+      }
     }
   }
 
   function renderIndexList() {
     const q = state.searchQuery.trim().toLowerCase();
-    const filtered = state.items.filter((it) => {
+    const scoped = filterByHierarchy(state.items, state.subjectFilter, state.unitFilter);
+    const filtered = scoped.filter((it) => {
       const kind = classifyItem(it);
       if (state.typeFilter !== "all" && kind !== state.typeFilter) return false;
-      if (state.unitFilter !== "전체" && it.unit !== state.unitFilter) return false;
       return !q || `${it.term} ${it.unit} ${it.meaning} ${it.example} ${it.note} ${it.source || ""}`.toLowerCase().includes(q);
     });
 

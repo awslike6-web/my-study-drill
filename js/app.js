@@ -1,13 +1,15 @@
 // js/app.js — Entrypoint controller: Vault, 5-Min Drill, Bridge Quiz, Theme, TTS, and Keyboard Shortcuts.
-import { CONFIG, parseMastery, shuffle, isMatch, loadTheme, saveTheme, saveCustomItem, clearLocalProgressAndCustom, fetchItemsWithFallback, recordDrillAttempt, generateClozeChoices, createTtsController } from "./api.js";
+import { CONFIG, getKstDateString, parseMastery, shuffle, isMatch, loadTheme, saveTheme, saveCustomItem, clearLocalProgressAndCustom, fetchItemsWithFallback, recordDrillAttempt, generateClozeChoices, createTtsController } from "./api.js";
 import { ITEM_KIND, escapeHtml, parseCloze, buildKnowledgeGraph, linkifyTextToHtml, renderStudyExampleHtml, getConnectionCount, generateBridgeQuestions } from "./knowledge-graph.js";
+import { QUEST_CAP, parseUnitHierarchy, extractHierarchy, filterByHierarchy, buildDailyQuest } from "./quest.js";
 import { createVaultUI, renderPipsHtml } from "./ui-vault.js";
 
 const els = new Proxy({}, { get: (_, id) => document.getElementById(String(id)) });
 const state = {
   items: [], graph: null, dataSource: "local", masteryMap: {}, activeTab: "vault",
-  indexOpen: true, mapOpen: true, searchQuery: "", typeFilter: "all", unitFilter: "전체", selectedId: "", historyTrail: [],
-  drillSubMode: "cloze", drillUnit: "전체", drillDeck: [], drillIndex: 0, drillChoices: [], drillAnswered: false, drillOutcome: null, drillSelectedChoice: null, isFlipped: false,
+  indexOpen: true, mapOpen: true, searchQuery: "", typeFilter: "all", subjectFilter: "전체", unitFilter: "전체", selectedId: "", historyTrail: [],
+  drillSubMode: "quest", drillSubject: "전체", drillUnit: "전체", drillDeck: [], drillIndex: 0, drillChoices: [], drillAnswered: false, drillOutcome: null, drillSelectedChoice: null, isFlipped: false,
+  questMeta: null, questDone: false, questCorrect: 0, questAnswered: 0,
   bridgeQuestions: [], bridgeIndex: 0, bridgeAnswered: false, bridgeOutcome: null, bridgeSelectedChoice: null,
 };
 let isResetConfirming = false;
@@ -113,7 +115,7 @@ function addCustomEntry(draft) {
   saveCustomItem(newItem);
   rebuildGraph();
   prepareDrillDeck(false);
-  Object.assign(state, { searchQuery: "", typeFilter: "all", unitFilter: "전체" });
+  Object.assign(state, { searchQuery: "", typeFilter: "all", subjectFilter: "전체", unitFilter: "전체" });
   els.dictSearchInput.value = "";
   els.clearSearchBtn.classList.add("is-hidden");
   selectItem(newItem.id, true);
@@ -121,13 +123,23 @@ function addCustomEntry(draft) {
   showToast(`${label} 등록 완료! (연결 ${getConnectionCount(state.graph, newItem.id)}건)`);
 }
 
-/* --- 5-Minute Drill (Cloze + 3D Flashcard) --- */
+/* --- 5-Minute Drill (Daily Quest + Cloze + 3D Flashcard) --- */
 const getStudyItems = () => state.items.filter((it) => it.kind === ITEM_KIND.TERM);
 
 function prepareDrillDeck(resetIndex = true) {
   const studyItems = getStudyItems();
-  state.drillDeck = shuffle(state.drillUnit === "전체" ? studyItems : studyItems.filter((it) => it.unit === state.drillUnit));
-  if (resetIndex || state.drillIndex >= state.drillDeck.length) state.drillIndex = 0;
+  const scoped = filterByHierarchy(studyItems, state.drillSubject, state.drillUnit);
+  if (state.drillSubMode === "quest") {
+    const q = buildDailyQuest(scoped, getKstDateString(), QUEST_CAP);
+    state.questMeta = q;
+    state.drillDeck = q.deck;
+    Object.assign(state, { drillIndex: 0, questDone: false, questCorrect: 0, questAnswered: 0 });
+  } else {
+    state.questMeta = null;
+    state.questDone = false;
+    state.drillDeck = shuffle(scoped);
+    if (resetIndex || state.drillIndex >= state.drillDeck.length) state.drillIndex = 0;
+  }
   resetDrillCardState();
 }
 
@@ -138,7 +150,7 @@ function resetDrillCardState() {
 }
 
 function jumpToDrillItem(itemId) {
-  Object.assign(state, { drillSubMode: "cloze", drillUnit: "전체" });
+  Object.assign(state, { drillSubMode: "cloze", drillSubject: "전체", drillUnit: "전체" });
   prepareDrillDeck(false);
   const idx = state.drillDeck.findIndex((d) => d.id === itemId);
   if (idx >= 0) { state.drillIndex = idx; resetDrillCardState(); }
@@ -146,33 +158,71 @@ function jumpToDrillItem(itemId) {
 }
 
 function renderDrillView() {
-  const isCloze = state.drillSubMode === "cloze";
-  els.drillSubClozeBtn.classList.toggle("is-active", isCloze);
-  els.drillSubClozeBtn.setAttribute("aria-selected", String(isCloze));
-  els.drillSubFlashBtn.classList.toggle("is-active", !isCloze);
-  els.drillSubFlashBtn.setAttribute("aria-selected", String(!isCloze));
+  for (const [m, btn] of [["quest", els.drillSubQuestBtn], ["cloze", els.drillSubClozeBtn], ["flashcard", els.drillSubFlashBtn]]) {
+    btn.classList.toggle("is-active", state.drillSubMode === m);
+    btn.setAttribute("aria-selected", String(state.drillSubMode === m));
+  }
 
   const studyItems = getStudyItems();
   const tipCount = state.items.length - studyItems.length;
-  els.drillUnitBar.innerHTML = "";
-  for (const u of ["전체", ...new Set(studyItems.map((it) => it.unit))]) {
-    const cnt = u === "전체" ? studyItems.length : studyItems.filter((it) => it.unit === u).length;
+  const { subjects, chaptersBySubject } = extractHierarchy(studyItems);
+  if (state.drillSubject !== "전체" && !chaptersBySubject.has(state.drillSubject)) { state.drillSubject = "전체"; state.drillUnit = "전체"; }
+
+  els.drillSubjectBar.innerHTML = "";
+  for (const s of ["전체", ...subjects]) {
+    const cnt = s === "전체" ? studyItems.length : filterByHierarchy(studyItems, s, "전체").length;
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = `filter-chip${state.drillUnit === u ? " is-active" : ""}`;
-    btn.innerHTML = `<span>${escapeHtml(u)}</span><span class="chip-num">${cnt}</span>`;
-    btn.addEventListener("click", () => { state.drillUnit = u; prepareDrillDeck(true); renderDrillView(); });
-    els.drillUnitBar.appendChild(btn);
+    btn.className = `filter-chip${state.drillSubject === s ? " is-active" : ""}`;
+    btn.innerHTML = `<span>${escapeHtml(s)}</span><span class="chip-num">${cnt}</span>`;
+    btn.addEventListener("click", () => { state.drillSubject = s; state.drillUnit = "전체"; prepareDrillDeck(true); renderDrillView(); });
+    els.drillSubjectBar.appendChild(btn);
+  }
+
+  const chapters = state.drillSubject === "전체" ? [] : (chaptersBySubject.get(state.drillSubject) || []);
+  els.drillUnitBar.classList.toggle("is-hidden", chapters.length === 0);
+  els.drillUnitBar.innerHTML = "";
+  if (chapters.length > 0) {
+    if (state.drillUnit !== "전체" && !chapters.includes(state.drillUnit)) state.drillUnit = "전체";
+    const subjItems = filterByHierarchy(studyItems, state.drillSubject, "전체");
+    for (const ch of ["전체", ...chapters]) {
+      const cnt = ch === "전체" ? subjItems.length : subjItems.filter((it) => parseUnitHierarchy(it.unit).chapter === ch).length;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `filter-chip${state.drillUnit === ch ? " is-active" : ""}`;
+      btn.innerHTML = `<span>${escapeHtml(ch)}</span><span class="chip-num">${cnt}</span>`;
+      btn.addEventListener("click", () => { state.drillUnit = ch; prepareDrillDeck(true); renderDrillView(); });
+      els.drillUnitBar.appendChild(btn);
+    }
   }
 
   const deck = state.drillDeck;
+  if (state.drillSubMode === "quest") {
+    const qm = state.questMeta || { selectedDue: 0, selectedNew: 0, totalDue: 0 };
+    const doneCnt = state.questDone ? deck.length : state.questAnswered;
+    const pct = deck.length ? Math.round((doneCnt / deck.length) * 100) : 100;
+    els.drillMetaLeft.textContent = `오늘의 5분 퀘스트 (상한 ${QUEST_CAP}문항) · 복습 ${qm.selectedDue} · 신규 ${qm.selectedNew}`;
+    els.drillMetaRight.textContent = `${state.questDone ? deck.length : (deck.length ? state.drillIndex + 1 : 0)} / ${deck.length}`;
+    els.drillProgressFill.style.width = `${pct}%`;
+    if (state.questDone) renderQuestComplete();
+    else renderClozeCard(true);
+    return;
+  }
+
   const pos = deck.length ? Math.min(state.drillIndex + 1, deck.length) : 0;
   const earned = deck.reduce((acc, it) => acc + parseMastery(it.mastery).count, 0);
   const pct = deck.length ? Math.round((earned / (deck.length * CONFIG.MAX_MASTERY)) * 100) : 0;
   els.drillMetaLeft.textContent = tipCount > 0 ? `학습 용어 ${deck.length}개 (숙련도 ${pct}%) · 💡 꿀팁창고 ${tipCount}개 자동 제외` : `학습 용어 ${deck.length}개 · 전체 숙련도 ${pct}%`;
   els.drillMetaRight.textContent = `${pos} / ${deck.length}`;
   els.drillProgressFill.style.width = `${Math.max(pct, earned > 0 ? 4 : 0)}%`;
-  if (isCloze) renderClozeCard(); else renderFlashcard();
+  if (state.drillSubMode === "cloze") renderClozeCard(false); else renderFlashcard();
+}
+
+function renderQuestComplete() {
+  const total = state.drillDeck.length;
+  els.drillStage.innerHTML = `<article class="surface-card quiz-card"><div class="quest-summary"><span class="type-badge is-study">🎉 오늘의 5분 퀘스트 완료</span><div class="quest-score">${state.questCorrect} / ${total} 정답</div><p class="detail-note">망각곡선 우선 복습과 신규 학습 ${total}문항을 모두 마쳤습니다.<br>맞힌 항목의 숙련도와 다음 복습 주기가 노션에 반영되었습니다.</p><div class="nav-action-row" style="justify-content:center;"><button type="button" id="questRestartBtn" class="btn-primary">🎯 새 퀘스트 시작</button><button type="button" id="questToClozeBtn" class="btn-ghost">문맥 빈칸 자유 학습</button></div></div></article>`;
+  els.drillStage.querySelector("#questRestartBtn")?.addEventListener("click", () => { prepareDrillDeck(true); renderDrillView(); });
+  els.drillStage.querySelector("#questToClozeBtn")?.addEventListener("click", () => { state.drillSubMode = "cloze"; prepareDrillDeck(true); renderDrillView(); });
 }
 
 function renderChoiceButtons(choices, answer, selected, answered, attrName) {
@@ -184,20 +234,29 @@ function renderChoiceButtons(choices, answer, selected, answered, attrName) {
   }).join("");
 }
 
-function renderClozeCard() {
+function renderClozeCard(isQuest = false) {
   const item = state.drillDeck[state.drillIndex];
-  if (!item) { els.drillStage.innerHTML = '<div class="surface-card quiz-card"><div class="empty-state">출제할 학습 용어가 없습니다.</div></div>'; return; }
+  if (!item) {
+    els.drillStage.innerHTML = isQuest
+      ? '<div class="surface-card quiz-card"><div class="quest-summary"><span class="type-badge is-study">🎉 오늘 복습 완료</span><p class="detail-note">현재 선택한 교과·단원에 오늘 복습 기한이 도래한 항목과 신규 항목이 없습니다.</p><button type="button" id="emptyToClozeBtn" class="btn-primary">문맥 빈칸 자유 학습으로 이동</button></div></div>'
+      : '<div class="surface-card quiz-card"><div class="empty-state">출제할 학습 용어가 없습니다.</div></div>';
+    els.drillStage.querySelector("#emptyToClozeBtn")?.addEventListener("click", () => { state.drillSubMode = "cloze"; prepareDrillDeck(true); renderDrillView(); });
+    return;
+  }
   const { count, date } = parseMastery(item.mastery);
   const { before, target, after } = parseCloze(item.example, item.term);
   const speechPlan = tts.resolveSpeechPlan(item);
+  const srs = isQuest ? state.questMeta?.srsById?.get(item.id) : null;
+  const srsHtml = srs ? `<span class="srs-badge ${srs.status === "due" ? "is-due" : "is-new"}">${escapeHtml(srs.badgeText)}</span>` : "";
   const pillCls = `blank-pill${state.drillAnswered ? (state.drillOutcome === "correct" ? " is-correct" : state.drillOutcome === "wrong" ? " is-wrong" : "") : ""}`;
   let revealHtml = "";
   if (state.drillAnswered) {
     const [tagCls, tagTxt] = state.drillOutcome === "correct" ? ["is-ok", "정답 · 숙련도 +1"] : state.drillOutcome === "wrong" ? ["is-err", "오답 · 숙련도 유지"] : ["is-info", "정답 확인 · 숙련도 유지"];
-    revealHtml = `<div class="reveal-box"><div class="reveal-top"><span class="feedback-tag ${tagCls}">${tagTxt}</span><button type="button" id="drillToVaultBtn" class="jump-link-btn">📚 지식 사전에서 보기 →</button></div><p class="detail-note">${linkifyTextToHtml(item.note, state.graph, item.id)}</p></div><div class="nav-action-row"><button type="button" id="drillPrevBtn" class="btn-ghost">← 이전</button><button type="button" id="drillNextBtn" class="btn-primary">다음 문제 <kbd class="keycap keycap-on-primary desktop-only">Enter</kbd></button></div>`;
+    const nextLabel = isQuest && state.drillIndex + 1 >= state.drillDeck.length ? "퀘스트 결과 보기" : "다음 문제";
+    revealHtml = `<div class="reveal-box"><div class="reveal-top"><span class="feedback-tag ${tagCls}">${tagTxt}</span><button type="button" id="drillToVaultBtn" class="jump-link-btn">📚 지식 사전에서 보기 →</button></div><p class="detail-note">${linkifyTextToHtml(item.note, state.graph, item.id)}</p></div><div class="nav-action-row"><button type="button" id="drillPrevBtn" class="btn-ghost">← 이전</button><button type="button" id="drillNextBtn" class="btn-primary">${nextLabel} <kbd class="keycap keycap-on-primary desktop-only">Enter</kbd></button></div>`;
   }
 
-  els.drillStage.innerHTML = `<article class="surface-card quiz-card"><div class="quiz-card-meta"><span class="unit-badge">${escapeHtml(item.unit)}</span><div style="display:flex;align-items:center;gap:8px;">${renderPipsHtml(count)}<span class="mono" style="font-size:11.5px;font-weight:600;">${count}/${CONFIG.MAX_MASTERY}</span>${date ? `<span class="mono" style="font-size:11px;color:var(--ink-muted);">· ${escapeHtml(date)}</span>` : ""}</div></div><div class="cloze-sentence">${escapeHtml(before)}<span class="${pillCls}">${escapeHtml(state.drillAnswered ? target : "?")}</span>${escapeHtml(after)}</div><div class="meaning-hint-box"><span style="font-size:11px;font-weight:700;color:var(--ink-muted);flex-shrink:0;">핵심 뜻</span><span>${escapeHtml(item.meaning)}</span></div><div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;"><div style="display:flex;align-items:center;gap:8px;"><div class="audio-pill"><button type="button" id="drillTtsBtn" class="audio-play-btn">🔊 듣기 <kbd class="keycap desktop-only">R</kbd></button><span class="audio-sep"></span><button type="button" id="drillSpeedBtn" class="speed-btn">${tts.getRateLabel()}</button></div><span style="font-size:11px;color:var(--ink-muted);">${escapeHtml(speechPlan.label)}</span></div>${!state.drillAnswered ? '<button type="button" id="drillRevealBtn" class="btn-pill" style="height:31px;">정답 보기 (Space)</button>' : ""}</div><div class="choices-grid">${renderChoiceButtons(state.drillChoices, target, state.drillSelectedChoice, state.drillAnswered, "data-choice-idx")}</div>${revealHtml}</article>`;
+  els.drillStage.innerHTML = `<article class="surface-card quiz-card"><div class="quiz-card-meta"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span class="unit-badge">${escapeHtml(item.unit)}</span>${srsHtml}</div><div style="display:flex;align-items:center;gap:8px;">${renderPipsHtml(count)}<span class="mono" style="font-size:11.5px;font-weight:600;">${count}/${CONFIG.MAX_MASTERY}</span>${date ? `<span class="mono" style="font-size:11px;color:var(--ink-muted);">· ${escapeHtml(date)}</span>` : ""}</div></div><div class="cloze-sentence">${escapeHtml(before)}<span class="${pillCls}">${escapeHtml(state.drillAnswered ? target : "?")}</span>${escapeHtml(after)}</div><div class="meaning-hint-box"><span style="font-size:11px;font-weight:700;color:var(--ink-muted);flex-shrink:0;">핵심 뜻</span><span>${escapeHtml(item.meaning)}</span></div><div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;"><div style="display:flex;align-items:center;gap:8px;"><div class="audio-pill"><button type="button" id="drillTtsBtn" class="audio-play-btn">🔊 듣기 <kbd class="keycap desktop-only">R</kbd></button><span class="audio-sep"></span><button type="button" id="drillSpeedBtn" class="speed-btn">${tts.getRateLabel()}</button></div><span style="font-size:11px;color:var(--ink-muted);">${escapeHtml(speechPlan.label)}</span></div>${!state.drillAnswered ? '<button type="button" id="drillRevealBtn" class="btn-pill" style="height:31px;">정답 보기 (Space)</button>' : ""}</div><div class="choices-grid">${renderChoiceButtons(state.drillChoices, target, state.drillSelectedChoice, state.drillAnswered, "data-choice-idx")}</div>${revealHtml}</article>`;
 
   els.drillStage.querySelectorAll("[data-choice-idx]").forEach((btn) => btn.addEventListener("click", () => submitClozeAnswer(state.drillChoices[Number(btn.getAttribute("data-choice-idx"))])));
   els.drillStage.querySelector("#drillTtsBtn")?.addEventListener("click", () => tts.speak(item));
@@ -213,6 +272,7 @@ async function submitClozeAnswer(choice) {
   if (state.drillAnswered || choice === undefined || !item) return;
   const isCorrect = isMatch(choice, parseCloze(item.example, item.term).target);
   Object.assign(state, { drillAnswered: true, drillSelectedChoice: choice, drillOutcome: isCorrect ? "correct" : "wrong" });
+  if (state.drillSubMode === "quest") { state.questAnswered += 1; if (isCorrect) state.questCorrect += 1; }
   const result = await recordDrillAttempt(item, isCorrect, state.dataSource, state.masteryMap);
   if (result.syncFailed) showToast("원격 노션 저장에 실패해 로컬(LocalStorage)에 우선 저장했습니다.");
   renderDrillView();
@@ -221,6 +281,7 @@ async function submitClozeAnswer(choice) {
 function revealClozeAnswer() {
   if (state.drillAnswered || !state.drillDeck[state.drillIndex]) return;
   Object.assign(state, { drillAnswered: true, drillOutcome: "revealed" });
+  if (state.drillSubMode === "quest") state.questAnswered += 1;
   renderDrillView();
 }
 
@@ -245,7 +306,10 @@ function stepDrill(delta) {
   const len = state.drillDeck.length;
   if (!len) return;
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-  if (delta > 0 && state.drillIndex + 1 >= len) {
+  if (state.drillSubMode === "quest") {
+    if (delta > 0 && state.drillIndex + 1 >= len) { state.questDone = true; renderDrillView(); return; }
+    state.drillIndex = Math.max(0, Math.min(len - 1, state.drillIndex + delta));
+  } else if (delta > 0 && state.drillIndex + 1 >= len) {
     state.drillDeck = shuffle(state.drillDeck);
     state.drillIndex = 0;
     showToast("한 바퀴를 완료해 카드를 새로 섞었습니다.");
@@ -341,8 +405,9 @@ function bindGlobalEvents() {
     showToast(state.dataSource === "notion" ? "테스트 항목을 비우고 노션 원본 데이터로 새로고침했습니다." : "로컬 진도와 테스트 항목을 초기화했습니다.");
   });
 
-  els.drillSubClozeBtn.addEventListener("click", () => { state.drillSubMode = "cloze"; resetDrillCardState(); renderDrillView(); });
-  els.drillSubFlashBtn.addEventListener("click", () => { state.drillSubMode = "flashcard"; resetDrillCardState(); renderDrillView(); });
+  els.drillSubQuestBtn.addEventListener("click", () => { state.drillSubMode = "quest"; prepareDrillDeck(true); renderDrillView(); });
+  els.drillSubClozeBtn.addEventListener("click", () => { state.drillSubMode = "cloze"; prepareDrillDeck(true); renderDrillView(); });
+  els.drillSubFlashBtn.addEventListener("click", () => { state.drillSubMode = "flashcard"; prepareDrillDeck(true); renderDrillView(); });
   els.shuffleBridgeBtn.addEventListener("click", () => {
     state.bridgeQuestions = shuffle(state.bridgeQuestions);
     state.bridgeIndex = 0;
@@ -382,14 +447,15 @@ function bindGlobalEvents() {
     }
 
     const digitIdx = ["1", "2", "3"].indexOf(e.key);
-    if (state.activeTab === "drill") {
+    if (state.activeTab === "drill" && !state.questDone) {
+      const isClozeLike = state.drillSubMode === "cloze" || state.drillSubMode === "quest";
       if (e.code === "Space" || e.key === " ") {
         e.preventDefault();
         if (state.drillSubMode === "flashcard") { state.isFlipped = !state.isFlipped; els.drillStage.querySelector("#flipCardEl")?.classList.toggle("is-flipped", state.isFlipped); }
         else if (!state.drillAnswered) revealClozeAnswer();
         else stepDrill(1);
       } else if (e.key === "Enter" && (state.drillSubMode === "flashcard" || state.drillAnswered)) { e.preventDefault(); stepDrill(1); }
-      else if (state.drillSubMode === "cloze" && !state.drillAnswered && digitIdx >= 0) { e.preventDefault(); submitClozeAnswer(state.drillChoices[digitIdx]); }
+      else if (isClozeLike && !state.drillAnswered && digitIdx >= 0) { e.preventDefault(); submitClozeAnswer(state.drillChoices[digitIdx]); }
     } else if (state.activeTab === "bridge") {
       if (e.code === "Space" || e.key === " ") {
         e.preventDefault();
