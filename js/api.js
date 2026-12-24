@@ -173,16 +173,21 @@ export async function fetchItemsWithFallback() {
   let rawItems = null;
   let dataSource = "local";
 
-  if (CONFIG.API_BASE_URL) {
+  window.AccessKey.hideBar();
+  if (CONFIG.API_BASE_URL && !window.AccessKey.has()) {
+    dataSource = "locked"; // 열쇠가 없으면 서버를 부르지 않고 예시 자료를 보여 준다
+    window.AccessKey.showBar(false);
+  } else if (CONFIG.API_BASE_URL) {
     try {
-      const res = await fetch(`${CONFIG.API_BASE_URL.replace(/\/+$/, "")}/items`, { cache: "no-store" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const res = await fetch(`${CONFIG.API_BASE_URL.replace(/\/+$/, "")}/items`, { cache: "no-store", headers: window.AccessKey.headers() });
+      if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status });
       const payload = await res.json();
       rawItems = Array.isArray(payload) ? payload : payload?.items;
       if (!Array.isArray(rawItems)) throw new Error("Invalid payload");
       dataSource = "notion";
-    } catch {
-      dataSource = "fallback";
+    } catch (err) {
+      dataSource = err.status === 401 ? "locked" : "fallback";
+      if (dataSource === "locked") window.AccessKey.showBar(true);
     }
   }
 
@@ -241,10 +246,11 @@ export async function recordDrillAttempt(item, isCorrect, dataSource, masteryMap
       `${CONFIG.API_BASE_URL.replace(/\/+$/, "")}/items/${encodeURIComponent(item.id)}`,
       {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...window.AccessKey.headers() },
         body: JSON.stringify({ mastery: nextValue }),
       }
     );
+    if (res.status === 401) window.AccessKey.showBar(true); // 공부하는 사이 열쇠가 바뀜
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return { updated: true, mastery: nextValue, syncFailed: false };
   } catch {
