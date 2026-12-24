@@ -14,6 +14,14 @@ const MASTERY_REGEX = /^\d+\|\d{4}-\d{2}-\d{2}$/;
 const MAX_MASTERY_LENGTH = 20;
 const MAX_PAGINATION_LOOPS = 20;
 
+// 걸린 시간으로 열쇠를 맞혀 가지 못하게, 틀려도 끝까지 견준다
+function sameKey(a, b) {
+  const [x, y] = [a, b].map((s) => new TextEncoder().encode(s));
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i += 1) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return diff === 0;
+}
+
 function normalizeId(value) {
   return String(value || "").replace(/-/g, "").trim().toLowerCase();
 }
@@ -22,7 +30,7 @@ function buildCorsHeaders(origin) {
   const headers = {
     Vary: "Origin",
     "Access-Control-Allow-Methods": "GET, PATCH, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Headers": "Content-Type, X-App-Key",
     "Access-Control-Max-Age": "86400",
   };
   if (origin && ALLOWED_ORIGINS.has(origin)) {
@@ -211,8 +219,15 @@ export default {
     }
 
     // 필수 시크릿 누락 방어 (키 이름은 노출하지 않음)
-    if (!env.NOTION_TOKEN || !env.NOTION_DATABASE_ID) {
+    // 열쇠를 넣는 것을 잊었을 때도 열어 두지 않고 닫는다
+    const accessKey = (env.APP_ACCESS_KEY || "").trim();
+    if (!env.NOTION_TOKEN || !env.NOTION_DATABASE_ID || !accessKey) {
       return jsonResponse({ error: "Server configuration error" }, 500, origin);
+    }
+
+    // Origin 확인은 브라우저 밖의 요청을 막지 못하므로, 읽기와 쓰기 모두 열쇠를 확인한다
+    if (!sameKey(request.headers.get("X-App-Key") || "", accessKey)) {
+      return jsonResponse({ error: "Access key required" }, 401, origin);
     }
 
     try {

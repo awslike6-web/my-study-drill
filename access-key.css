@@ -1,0 +1,10 @@
+/* 열쇠 안내 줄과 입력 창. 색은 앱의 밝은·어두운 화면을 따라간다 */
+.access-key-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 14px; margin-bottom: 12px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 12px; font-size: 14px; }
+.access-key-bar button, .access-key-dialog button { min-height: 44px; padding: 0 16px; border: 1px solid currentColor; border-radius: 10px; font: inherit; font-weight: 600; }
+.access-key-dialog { width: min(360px, calc(100vw - 32px)); margin: auto; padding: 20px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 16px; background: Canvas; color: CanvasText; }
+.access-key-dialog::backdrop { background: rgb(0 0 0 / .55); }
+.access-key-dialog h2 { margin: 0 0 14px; font-size: 18px; }
+.access-key-dialog label { display: block; margin-bottom: 6px; font-size: 14px; }
+.access-key-dialog input { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid color-mix(in srgb, currentColor 40%, transparent); border-radius: 10px; background: Field; color: FieldText; font-size: 16px; }
+.access-key-error { min-height: 20px; margin: 6px 0; font-size: 13px; color: light-dark(#b3261e, #ff8a80); }
+.access-key-actions { display: flex; justify-content: flex-end; gap: 8px; }
